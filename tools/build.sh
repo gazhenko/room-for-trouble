@@ -92,16 +92,24 @@ if want macos; then
 fi
 
 echo "== checksums"
-(cd build && find . -maxdepth 2 -name '*.zip' -o -maxdepth 2 -name '*.exe' -o -maxdepth 2 -name '*.x86_64' -o -maxdepth 2 -name '*.pck' | sort | xargs shasum -a 256 > SHA256SUMS)
 python3 - "$VERSION" "$HASH" "$ver" <<'PY'
 import json, os, sys, hashlib
 version, h, gv = sys.argv[1:4]
 arts = []
+checksums = []
 for root, _, files in os.walk("build"):
     for f in files:
         p = os.path.join(root, f)
         if f.endswith((".zip", ".exe", ".x86_64", ".pck")) and root.count(os.sep) <= 2:
-            arts.append({"path": p, "bytes": os.path.getsize(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()})
+            with open(p, "rb") as source:
+                digest = hashlib.file_digest(source, "sha256").hexdigest()
+            arts.append({"path": p, "bytes": os.path.getsize(p), "sha256": digest})
+            # The checksum list covers files at depth 1 or 2, relative to build/.
+            if root.count(os.sep) <= 1:
+                checksums.append((os.path.relpath(p, "build"), digest))
+with open("build/SHA256SUMS", "w") as out:
+    for path, digest in sorted(checksums):
+        out.write(f"{digest}  ./{path}\n")
 json.dump({"version": version, "build": h, "godot": gv, "artifacts": sorted(arts, key=lambda a: a["path"])},
           open("build/ARTIFACTS.json", "w"), indent=1)
 print(f"{len(arts)} artifacts")

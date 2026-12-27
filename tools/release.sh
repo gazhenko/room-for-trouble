@@ -24,7 +24,13 @@ COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$OUT/$P-Server-Linux-
 # checked file by file against the archives they were built from (installer-validation.json).
 python3 tools/installers/package.py "$TAG" --release-dir "$OUT" --output "$OUT"
 (cd tools/installers && python3 verify.py "$TAG" --release-dir "$OUT" --output "$OUT")
-(cd "$OUT" && files=(); for f in *; do [[ "$f" != SHA256SUMS.txt ]] && files+=("$f"); done; shasum -a 256 "${files[@]}" > SHA256SUMS.txt)
+# Keep the original archive list and the installer checksums verified above.
+# Only the two reports have not yet been hashed for the release.
+(
+  cd "$OUT"
+  cat INSTALLER-SHA256SUMS.txt >> SHA256SUMS.txt
+  shasum -a 256 INSTALLER-SHA256SUMS.txt installer-validation.json >> SHA256SUMS.txt
+)
 ls -lh "$OUT"
 [[ "${RFT_NO_PUBLISH:-}" == 1 ]] && exit 0
 # The README's download links and the release notes have to point at this release's installers.
